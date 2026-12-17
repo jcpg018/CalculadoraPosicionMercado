@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora de Posición y Gestión de Riesgo | Trading</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Encabezado Principal -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </div>
+        <div>
+          <h1>PositionTrader <span class="badge-pro">PRO</span></h1>
+          <p class="subtitle">Calculadora Profesional de Tamaño de Posición y Gestión de Riesgo</p>
+        </div>
+      </div>
+      <div class="header-status">
+        <span class="status-indicator"></span>
+        <span class="status-text">Listo para operar</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-layout">
+    <!-- Panel Izquierdo: Formulario de Parámetros -->
+    <section class="card input-card">
+      <div class="card-header">
+        <div class="card-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="17" x2="12" y2="21"></line>
+          </svg>
+          <h2>Parámetros de la Operación</h2>
+        </div>
+        <button type="button" id="btnHelpToggle" class="btn-text-icon" title="Ver guía rápida de uso">
+          <span class="icon-circle">?</span> Ayuda
+        </button>
+      </div>
+
+      <!-- Cuadro de Ayuda Desplegable -->
+      <div id="helpBox" class="help-box hidden">
+        <h4>💡 ¿Cómo funciona esta plantilla?</h4>
+        <ol>
+          <li><strong>Capital de Trabajo:</strong> El balance total disponible en tu cuenta (ej. 100 USDT).</li>
+          <li><strong>Riesgo (%):</strong> Cuánto estás dispuesto a perder si toca el Stop Loss (lo estándar es del 1% al 3%).</li>
+          <li><strong>Precio de Entrada y Stop Loss:</strong> Define tu punto de entrada y tu nivel de salida de emergencia (por % o por precio exacto).</li>
+          <li>Haz clic en <strong>Calcular LONG</strong> (si proyectas subida) o <strong>Calcular SHORT</strong> (si proyectas caída).</li>
+          <li>El sistema calculará automáticamente el <strong>tamaño de la orden</strong> y el <strong>apalancamiento exacto</strong> para que NUNCA pierdas más de lo planificado.</li>
+        </ol>
+      </div>
+
+      <form id="calculatorForm" autocomplete="off" onsubmit="event.preventDefault();">
+        <!-- Par / Activo (Opcional para referencia) -->
+        <div class="form-group">
+          <label for="assetSymbol">
+            Activo / Par de Mercado
+            <span class="tooltip-trigger" data-tooltip="Identificador del activo (ej. BTC/USDT, ETH/USDT, SOL/USDT)">(?)</span>
+          </label>
+          <div class="input-wrapper">
+            <span class="input-icon">📊</span>
+            <input type="text" id="assetSymbol" placeholder="Ej: BTC/USDT" value="BTC/USDT">
+          </div>
+        </div>
+
+        <!-- Capital de Trabajo -->
+        <div class="form-group">
+          <label for="capitalTrabajo">
+            Capital de Trabajo (Cuenta / Margen)
+            <span class="tooltip-trigger" data-tooltip="Balance total de tu cartera o margen asignado en USDT/USD.">(?)</span>
+          </label>
+          <div class="input-wrapper">
+            <span class="input-prefix">$</span>
+            <input type="number" id="capitalTrabajo" step="any" min="0.01" placeholder="Ej: 100" value="101.03" required>
+            <span class="input-suffix">USDT</span>
+          </div>
+        </div>
+
+        <!-- Capital a Arriesgar (%) -->
+        <div class="form-group">
+          <div class="label-with-addon">
+            <label for="capitalArriesgar">
+              Riesgo por Operación (%)
+              <span class="tooltip-trigger" data-tooltip="Porcentaje de tu capital total que estás dispuesto a arriesgar si toca Stop Loss.">(?)</span>
+            </label>
+            <span id="riskInDollars" class="risk-preview">Pérdida max: ~$50.52</span>
+          </div>
+          <div class="input-wrapper">
+            <span class="input-prefix">%</span>
+            <input type="number" id="capitalArriesgar" step="any" min="0.01" max="100" placeholder="Ej: 2" value="50" required>
+            <span class="input-suffix">%</span>
+          </div>
+          <!-- Botones rápidos de riesgo -->
+          <div class="quick-chips">
+            <span class="chip-label">Preajustes rápidos:</span>
+            <button type="button" class="chip" data-risk="1">1%</button>
+            <button type="button" class="chip" data-risk="2">2%</button>
+            <button type="button" class="chip" data-risk="3">3%</button>
+            <button type="button" class="chip" data-risk="5">5%</button>
+            <button type="button" class="chip" data-risk="10">10%</button>
+            <button type="button" class="chip" data-risk="50">50%</button>
+          </div>
+        </div>
+
+        <!-- Precio de Entrada -->
+        <div class="form-group">
+          <label for="precioEntrada">
+            Precio de Entrada
+            <span class="tooltip-trigger" data-tooltip="Nivel de precio en el cual planeas ejecutar tu orden de entrada.">(?)</span>
+          </label>
+          <div class="input-wrapper">
+            <span class="input-prefix">$</span>
+            <input type="number" id="precioEntrada" step="any" min="0.0000001" placeholder="Ej: 62760.50" value="62760.5" required>
+            <span class="input-suffix">USDT</span>
+          </div>
+        </div>
+
+        <!-- Modo de Stop Loss (Por % o Por Precio Exacto) -->
+        <div class="form-group">
+          <div class="label-with-addon">
+            <label>Modo de Stop Loss</label>
+            <div class="mode-toggle">
+              <button type="button" id="btnModePercent" class="mode-btn active" data-mode="percent">% Porcentaje</button>
+              <button type="button" id="btnModePrice" class="mode-btn" data-mode="price">$ Precio Exacto</button>
+            </div>
+          </div>
+
+          <!-- Input para Stop Loss en % -->
+          <div id="slPercentContainer" class="input-wrapper">
+            <span class="input-prefix">%</span>
+            <input type="number" id="stopLoss" step="any" min="0.001" max="100" placeholder="Ej: 2" value="2">
+            <span class="input-suffix">% Distancia</span>
+          </div>
+
+          <!-- Input para Stop Loss por Precio (inicialmente alternable) -->
+          <div id="slPriceContainer" class="input-wrapper hidden">
+            <span class="input-prefix">$</span>
+            <input type="number" id="stopLossPriceInput" step="any" min="0.0000001" placeholder="Ej: 61505.29">
+            <span class="input-suffix">Precio SL</span>
+          </div>
+          <small id="slDynamicHelper" class="helper-text">Distancia al SL: 2.00% del precio de entrada</small>
+        </div>
+
+        <!-- Opciones Avanzadas (Colapsable): Comisiones del Exchange -->
+        <details class="advanced-settings">
+          <summary>⚙️ Ajustes Adicionales (Comisiones & Apalancamiento)</summary>
+          <div class="settings-content">
+            <div class="form-group">
+              <label for="feePercentage">
+                Comisión estimada del Broker/Exchange (%)
+                <span class="tooltip-trigger" data-tooltip="Comisión Taker/Maker aproximada por operación (apertura + cierre). Valor estándar de futuros suele rondar 0.04% - 0.08%.">(?)</span>
+              </label>
+              <div class="input-wrapper">
+                <span class="input-prefix">%</span>
+                <input type="number" id="feePercentage" step="0.01" min="0" max="2" value="0.06">
+                <span class="input-suffix">%</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="maxBrokerLeverage">
+                Apalancamiento Máximo permitido en tu cuenta
+                <span class="tooltip-trigger" data-tooltip="Límite máximo de apalancamiento que ofrece tu exchange para este activo.">(?)</span>
+              </label>
+              <div class="input-wrapper">
+                <span class="input-prefix">✕</span>
+                <input type="number" id="maxBrokerLeverage" step="1" min="1" max="125" value="50">
+                <span class="input-suffix">x</span>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Botones de Acción: LONG vs SHORT -->
+        <div class="action-buttons-grid">
+          <button type="button" id="btnCalcLong" class="btn btn-long">
+            <div class="btn-content">
+              <span class="btn-icon">▲</span>
+              <div class="btn-text">
+                <strong>CALCULAR LONG</strong>
+                <small>Operación en Compra (Alcista)</small>
+              </div>
+            </div>
+          </button>
+
+          <button type="button" id="btnCalcShort" class="btn btn-short">
+            <div class="btn-content">
+              <span class="btn-icon">▼</span>
+              <div class="btn-text">
+                <strong>CALCULAR SHORT</strong>
+                <small>Operación en Venta (Bajista)</small>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <div class="form-actions-secondary">
+          <button type="button" id="btnResetForm" class="btn btn-secondary">
+            <span>🔄</span> Restablecer Campos
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Panel Derecho: Resultados Detallados -->
+    <section class="card results-card" id="resultsCard">
+      <div class="card-header">
+        <div class="card-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+          </svg>
+          <h2>Plan de Trading & Resultados</h2>
+        </div>
+        <div id="positionBadge" class="position-badge badge-long">
+          <span class="badge-dot"></span>
+          <span id="badgeText">LONG (Alcista)</span>
+        </div>
+      </div>
+
+      <!-- Alertas dinámicas (Apalancamiento excesivo o advertencias) -->
+      <div id="alertBox" class="alert-box alert-warning hidden">
+        <span class="alert-icon">⚠️</span>
+        <span id="alertMessage" class="alert-text">Atención</span>
+      </div>
+
+      <!-- Métricas Clave (KPIs) -->
+      <div class="metrics-grid">
+        <div class="metric-box highlight">
+          <span class="metric-label">Tamaño de la Posición</span>
+          <div class="metric-value" id="valPositionSize">0.000000</div>
+          <span class="metric-sub" id="valPositionAsset">Unidades</span>
+        </div>
+
+        <div class="metric-box highlight">
+          <span class="metric-label">Valor Total Posición (Notional)</span>
+          <div class="metric-value" id="valPositionUsdt">$0.00</div>
+          <span class="metric-sub">USDT</span>
+        </div>
+
+        <div class="metric-box">
+          <span class="metric-label">Apalancamiento Sugerido</span>
+          <div class="metric-value font-leverage" id="valLeverage">0.00x</div>
+          <span class="metric-sub" id="valLeverageStatus">Normal</span>
+        </div>
+
+        <div class="metric-box danger">
+          <span class="metric-label">Pérdida Máxima (Stop Loss)</span>
+          <div class="metric-value font-danger" id="valMaxLoss">-$0.00</div>
+          <span class="metric-sub" id="valMaxLossSub">Sin comisiones</span>
+        </div>
+
+        <div class="metric-box">
+          <span class="metric-label">Precio Stop Loss (Salida)</span>
+          <div class="metric-value font-sl" id="valStopLossPrice">$0.00</div>
+          <span class="metric-sub" id="valStopLossDelta">Distancia: 0.00%</span>
+        </div>
+
+        <div class="metric-box">
+          <span class="metric-label">Liquidación Estimada</span>
+          <div class="metric-value font-liq" id="valEstLiqPrice">$0.00</div>
+          <span class="metric-sub" id="valLiqMargin">Margen de seguridad</span>
+        </div>
+      </div>
+
+      <!-- Tabla de Objetivos Take Profit (R:R) -->
+      <div class="tp-table-section">
+        <div class="section-subtitle">
+          <h3>🎯 Objetivos de Toma de Ganancias (Take Profit)</h3>
+          <span class="helper-badge">Ratio Riesgo : Beneficio</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="tp-table">
+            <thead>
+              <tr>
+                <th>Objetivo</th>
+                <th>Ratio R:R</th>
+                <th>Precio Take Profit</th>
+                <th>Ganancia Bruta</th>
+                <th>Comisión Est.</th>
+                <th>Ganancia Neta</th>
+              </tr>
+            </thead>
+            <tbody id="tpTableBody">
+              <!-- Se generará dinámicamente con JavaScript -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Botones de Acción de Resultados -->
+      <div class="results-actions">
+        <button type="button" id="btnCopyPlan" class="btn btn-outline" title="Copiar resumen del trade al portapapeles">
+          <span>📋</span> Copiar Plan de Trade
+        </button>
+        <button type="button" id="btnSaveTrade" class="btn btn-outline" title="Guardar este trade en la bitácora local">
+          <span>💾</span> Guardar en Bitácora
+        </button>
+      </div>
+
+      <!-- Mensaje temporal de copia al portapapeles -->
+      <div id="copyToast" class="toast hidden">¡Copiado al portapapeles con éxito! ✨</div>
+    </section>
+  </main>
+
+  <!-- Sección de Bitácora / Historial de Operaciones Calculadas -->
+  <section class="card history-section">
+    <div class="card-header">
+      <div class="card-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        <h2>Bitácora de Operaciones Calculadas</h2>
+      </div>
+      <button type="button" id="btnClearHistory" class="btn-text-danger" title="Borrar todo el historial">
+        🗑️ Vaciar Bitácora
+      </button>
+    </div>
+
+    <div class="table-responsive">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>Fecha/Hora</th>
+            <th>Tipo</th>
+            <th>Par</th>
+            <th>Entrada</th>
+            <th>Stop Loss</th>
+            <th>TP 1:2</th>
+            <th>Posición (USDT)</th>
+            <th>Apalancamiento</th>
+            <th>Riesgo ($)</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="historyTableBody">
+          <tr id="emptyHistoryRow">
+            <td colspan="10" class="text-center text-muted">Aún no has guardado ningún cálculo en la bitácora. Haz clic en "Guardar en Bitácora" tras calcular un trade.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <p>⚡ Calculadora de Posición de Mercado &bull; Gestión Disciplinada de Capital &bull; Opera siempre con Stop Loss</p>
+  </footer>
+
+  <script src="index.js"></script>
+</body>
+</html>
